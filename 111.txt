@@ -1,0 +1,95 @@
+Used tool: invoke_subagent
+Used tool: invoke_subagent
+Ran check Downloads and APK signing certs
+Ran inspect res/ types and res/xml files
+Ran check manifest attrs and xml/raw/plurals/array resources
+Ran inspect network_security_config, splits0, build_data
+Ran dump plurals and array resources · Exited with code 1
+Ran resolve plurals entries
+Ran check ARSCParser methods
+Ran dump all 20 plurals resources
+
+已完成原仓库 (`Agy-any-android-patches`) 完整审计与部分基础资源校验（已写入 [01-original-project-audit.md](file:///d:/kelaode/Antigravity-CN-Blueprint/01-original-project-audit.md)），并已启动两个并行研究子智能体对新版 `base.apk.1` 进行认证/完整性/网络边界审计与 UI 字符串来源/覆盖率盘点，等待两者回报后进行交叉审查并完成其余蓝图文档。
+
+Analyzed ui_string_sources.md:L1-153
+Found 4 subagents
+Ran cross-check UI string CSV and JSON
+
+`UI String Source Analyst` 已完成回报并生成 [ui_string_sources.md](file:///d:/kelaode/agy-cn-research/findings/ui_string_sources.md)、[string_inventory.csv](file:///d:/kelaode/agy-cn-research/findings/string_inventory.csv) 与 [qbc_ui_strings.json](file:///d:/kelaode/agy-cn-research/findings/qbc_ui_strings.json)，核心数字已交叉核对通过（App 自有资源 `1560` 项，原桌面词库精确命中 `433` 项 / 规范化命中 `493` 项，QuickJS UI 文案 `142` 项中命中 `27/30` 项）。目前等待 `Auth Integrity Auditor` 完成认证与完整性边界审计后即可进入交叉审查与最终蓝图编写。
+
+Analyzed auth_integrity_network.md:L1-158
+Ran verify WebView3, Auth, and EngineNatives classes
+
+Error: API error (attempt 1): stream reading error: unexpected EOF (Error ID: 69883017-53c1-4eb7-98c7-fa0a39de0fba-110)
+
+Error: API error (attempt 2): request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": EOF (Error ID: 69883017-53c1-4eb7-98c7-fa0a39de0fba-111)
+
+Error: API error (attempt 3): request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": EOF (Error ID: 69883017-53c1-4eb7-98c7-fa0a39de0fba-112)
+
+Error: API error (attempt 4): request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": EOF (Error ID: 69883017-53c1-4eb7-98c7-fa0a39de0fba-113)
+
+Error: API error (attempt 5): request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": EOF (Error ID: 69883017-53c1-4eb7-98c7-fa0a39de0fba-114)
+
+Error: API error (attempt 6): request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": EOF (Error ID: 69883017-53c1-4eb7-98c7-fa0a39de0fba-115)
+
+Error: API error (attempt 7): failed to get load code assist response: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist": EOF (Error ID: 69883017-53c1-4eb7-98c7-fa0a39de0fba-116)
+
+Created 02-current-apk-audit.md
+Created 03-version-diff-analysis.md
+Created 04-architecture-comparison.md
+Created 05-translation-system-design.md
+Created 06-mod-architecture.md
+Created 07-security-risk-assessment.md
+Created 08-development-roadmap.md
+Created architecture.mmd
+Created README.md
+Ran verify all blueprint deliverables
+
+第一阶段技术研究与实施蓝图已完成，严格遵循只读审计纪律（未改动原 APK、未连接或修改手机环境、未进入实施构建阶段）。
+
+### 核心发现与 9 项必答结论摘要
+
+1. **能否复用原项目简体中文翻译？**
+   可以部分复用，但不能直接套用。原项目 `zh-CN.json`（`5,995` 条，面向桌面 Web UI）对新版 App 自有 `1,560` 项原生资源精确命中 `433` 项（`27.8%`）、规范化后命中 `493` 项（`31.6%`）；对 QuickJS 核心包提取的 `142` 条 UI 文案命中 `27/30` 项（`19.0%/21.1%`）；且原词库 `0` 条含 Android `%1$s`/`%d` 占位符，内部存在 `Conversation`（会话/对话）和 `Artifact`（产物/工件/交付件）等术语分裂，需按词表清洗后补充剩余约 68% 的移动端文案。
+2. **能否直接移植 Morphe 补丁？**
+   **不能。** 不仅版本号（`2026.11.30.1034257917` → `2026.12.18.1048586977`）与 `Ldlr;->onPageFinished`、`MainActivity`、`zerog_*` 挂钩点已全部失效，更根本的是**应用架构已彻底改变**：旧版是本地 Linux VM + `WebView` 套壳展示桌面 Web UI；新版是**原生 Jetpack Compose + 嵌入式 QuickJS 字节码（`assets/jetski_core_bundle.qbc`）+ WebRTC Mesh**，主界面并非 `WebView`，DOM 注入对主界面完全无效。
+3. **最小改动的适配方式是什么？**
+   放弃 WebView DOM 注入，改为双通道最小锚点：① 通过 Android 标准 `Resources` 按稳定的**资源名称**（`home_action_archive` 等）覆盖本地原生资源；② 锚定**未混淆**的 `EngineNatives.nativeLoadBytecode(long, byte[])` 仅对 `.qbc` 中的 `142` 条 UI/审批/状态 atom 做安全映射，不触碰任何认证、网络与 WebRTC 代码。
+4. **是否有必要重打包整个 APK？**
+   **强烈不建议作为主力方案。** `base.apk.1` 缺少 `.so` 与密度分包（`requiredSplitTypes="base__abi,base__density"`）无法单独运行；即便集齐全部 Split 重打包并重签名，改变签名或包名也会直接触发 GMS `GoogleAuthClient` 与 `X-Android-Cert` 校验冲突，极高概率阻断 Google 登录。
+5. **能否无 Root 安装？**
+   - 同包名重签名版在无 Root 下无法覆盖或共存于官方正版（Android 签名校验阻止，且需求禁止卸载官方版）。
+   - 改包名（如 `.cn`）技术上可免 Root 共存，但因新版采用 GMS `GoogleAuthClient`（申请 `aicode` 等 6 个 scope 并读取签名 SHA-1），改包名/换签名**极高概率导致 Google 登录失效**（服务端真实宽容度标为「待验证」）。
+   - **关键线索**：新版 `res/xml/splits0.xml` 显示官方 Play 构建本身包含 `config.zh` 语言分包（`split_config.zh.apk` 目前不在本机，是否已含官方中文「待验证」）。
+6. **如何保留原版官方应用？**
+   主推路线下官方 `com.google.android.apps.antigravity` **零改动保留**在手机上；实验性重打包测试必须使用独立测试包名并同步改写 Manifest authorities，与官方数据完全隔离。
+7. **哪种架构最适合长期维护？**
+   **方案 C2（词库独立 + 运行时双锚点 LSPosed 独立模块）**，满足官方应用零改动、Google 登录零受损、不依赖易变的 R8 混淆类名或数字 ID、支持增量更新与开关级秒回滚（前提是设备具备 Root + LSPosed）。若设备不可 Root，需在 Phase 1 先核验 `split_config.zh.apk` 及隔离包实测 GMS 校验边界。
+8. **预计开发难点及主要风险**
+   - 无 Root 下重签名/改包名与 GMS OAuth 认证的根本冲突；
+   - 原生 `arsc` 与 `.qbc` 字节码双源文本同步覆盖（`libagy_runtime.so` 内部校验因缺 ABI split 为「待验证」）；
+   - 模型名、插件描述、Agent 回复与推送正文等服务端动态文本无法由离线包覆盖；
+   - Android 17（`targetSdk=37`）适配及 Split 完整性。
+9. **正式开工前还需要您提供什么？**
+   1. 确认目标手机是否已 Root / 是否安装 LSPosed（决定最终走方案 C2 还是隔离实验路径）；
+   2. 以只读方式从手机导出 `com.google.android.apps.antigravity` 的**完整 Split APK 集合**（含 `split_config.arm64_v8a.apk`、密度分包及可能存在的 `split_config.zh.apk`）；
+   3. 审阅以下蓝图并明确批准是否进入 Phase 1。
+
+---
+
+### 已交付蓝图文档（`d:\kelaode\Antigravity-CN-Blueprint\`）
+
+- [README.md](file:///d:/kelaode/Antigravity-CN-Blueprint/README.md)（总览与 9 项问题最终结论）
+- [01-original-project-audit.md](file:///d:/kelaode/Antigravity-CN-Blueprint/01-original-project-audit.md)（原项目 `Agy-any-android-patches` 源码与 `.mpp` 审计）
+- [02-current-apk-audit.md](file:///d:/kelaode/Antigravity-CN-Blueprint/02-current-apk-audit.md)（当前版 `base.apk.1` 架构、UI 文本源与安全边界审计）
+- [03-version-diff-analysis.md](file:///d:/kelaode/Antigravity-CN-Blueprint/03-version-diff-analysis.md)（旧版 `2472` vs 当前版 `1000000144` 差异矩阵）
+- [04-architecture-comparison.md](file:///d:/kelaode/Antigravity-CN-Blueprint/04-architecture-comparison.md)（方案 A/B/C/D 对比评估）
+- [05-translation-system-design.md](file:///d:/kelaode/Antigravity-CN-Blueprint/05-translation-system-design.md)（15+1 类 UI 字符串分类、覆盖率与中文术语标准）
+- [06-mod-architecture.md](file:///d:/kelaode/Antigravity-CN-Blueprint/06-mod-architecture.md)（长期可维护 MOD 架构与更新工作流）
+- [07-security-risk-assessment.md](file:///d:/kelaode/Antigravity-CN-Blueprint/07-security-risk-assessment.md)（十大安全性与风险控制评估）
+- [08-development-roadmap.md](file:///d:/kelaode/Antigravity-CN-Blueprint/08-development-roadmap.md)（Phase 1–8 开发实施计划）
+- [architecture.mmd](file:///d:/kelaode/Antigravity-CN-Blueprint/architecture.mmd)（MOD 系统与维护流程 Mermaid 架构图）
+
+配套只读统计清单（`d:\kelaode\agy-cn-research\findings\`）：[auth_integrity_network.md](file:///d:/kelaode/agy-cn-research/findings/auth_integrity_network.md)、[ui_string_sources.md](file:///d:/kelaode/agy-cn-research/findings/ui_string_sources.md)、[string_inventory.csv](file:///d:/kelaode/agy-cn-research/findings/string_inventory.csv)、[qbc_ui_strings.json](file:///d:/kelaode/agy-cn-research/findings/qbc_ui_strings.json)。
+
+当前已停止一切开发动作，等待您的审阅与下一步指示。
